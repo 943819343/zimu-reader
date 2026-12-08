@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>东方游乐花园 · 拼音朗读</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font-family:"PingFang SC","Microsoft YaHei",sans-serif;background:linear-gradient(180deg,#fff5f7,#fdf6f0);color:#333;height:100vh;overflow:hidden;display:flex;flex-direction:column}
+header{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:rgba(255,255,255,.88);backdrop-filter:blur(8px);border-bottom:1px solid #f3d9df;z-index:20}
+header h1{font-size:17px;color:#c2185b;font-weight:800}
+.hbtn{border:none;background:#fff0f4;color:#c2185b;border-radius:10px;padding:8px 12px;font-size:16px;font-weight:700}
+#progress{height:3px;background:#f3d9df;position:relative;z-index:19}
+#bar{height:100%;width:0;background:#c2185b;transition:width .2s}
+#viewport{flex:1;position:relative;overflow:hidden;touch-action:none}
+#scrollBox{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;padding:40vh 16px 40vh;scrollbar-width:none;display:flex;flex-direction:column;align-items:center;gap:34px}
+#scrollBox::-webkit-scrollbar{display:none}
+.sentence{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-end;max-width:96%;transform-origin:center center;transition:transform .35s,opacity .35s,filter .35s;opacity:.45;filter:blur(.3px);cursor:pointer}
+.sentence.done{transform:scale(.72);opacity:.38}
+.sentence.active{transform:scale(1.08);opacity:1;filter:none;font-weight:900}
+.sentence.next{transform:scale(.75);opacity:.5}
+.unit{display:inline-flex;flex-direction:column;align-items:center;margin:0 .12em;line-height:1.05}
+.py{font-size:1.15em;color:#c2185b;letter-spacing:.01em}
+.hz{font-size:1em;color:#2b2b2b}
+footer{display:flex;gap:10px;justify-content:center;align-items:center;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:rgba(255,255,255,.92);border-top:1px solid #f3d9df;z-index:20}
+footer button{border:none;border-radius:12px;padding:10px 16px;font-size:15px;font-weight:800;background:#ffe4ec;color:#c2185b}
+footer button.main{background:#c2185b;color:#fff;min-width:110px}
+#restoreBtn{position:fixed;right:14px;bottom:90px;z-index:30;display:none;border:none;background:#c2185b;color:#fff;border-radius:50%;width:46px;height:46px;font-size:18px}
+#exitFs{position:fixed;right:14px;top:70px;z-index:30;display:none;border:none;background:#c2185b;color:#fff;border-radius:10px;padding:8px 12px}
+#sentenceList{position:fixed;inset:0;background:rgba(255,255,255,.97);z-index:40;display:none;padding:60px 16px 20px;overflow-y:auto}
+#sentenceList h3{color:#c2185b;margin-bottom:12px;text-align:center}
+#sentenceList .item{padding:10px 12px;border-bottom:1px solid #f6e2e7;font-size:15px;line-height:1.5}
+#sentenceList .item.cur{background:#fff0f4;color:#c2185b;font-weight:800}
+.confirm-bar{display:flex;gap:10px;margin-top:16px;position:sticky;bottom:0;background:#fff;padding:10px 0}
+.confirm-bar button{flex:1;border:none;border-radius:10px;padding:12px;background:#c2185b;color:#fff;font-weight:800;font-size:15px}
+.confirm-bar .cancel{background:#eee;color:#666}
+body.clean header,body.clean footer,body.clean #progress{display:none!important}
+</style>
+</head>
+<body>
+<header>
+ <h1>🎡 东方游乐花园</h1>
+ <div><button class="hbtn" id="cleanBtn">🧹</button> <button class="hbtn" id="listBtn">☰</button></div>
+</header>
+<div id="progress"><div id="bar"></div></div>
+<div id="viewport"><div id="scrollBox"></div></div>
+<footer>
+ <button class="main" id="playBtn">▶ 播放</button>
+ <button id="prevBtn">◀</button>
+ <button id="nextBtn">▶</button>
+ <button id="rateBtn">速度 1x</button>
+ <button id="fsBtn">⛶</button>
+</footer>
+<button id="restoreBtn">↩</button>
+<button id="exitFs">退出全屏</button>
+<div id="sentenceList"></div>
+
+<script>
+const data=[
+{text:"大家好！",py:["dà","jiā","hǎo"]},
+{text:"我是一年级3班的张精瑾，",py:["wǒ","shì","yī","nián","jí","sān","bān","de","zhāng","jīng","jǐn"]},
+{text:"今天我是小小美术讲解员。",py:["jīn","tiān","wǒ","shì","xiǎo","xiǎo","měi","shù","jiǎng","jiě","yuán"]},
+{text:"今天，我要带大家欣赏保罗·克利的作品——《东方游乐花园》。",py:["jīn","tiān","wǒ","yào","dài","dà","jiā","xīn","shǎng","bǎo","luó","kè","lì","de","zuò","pǐn","dōng","fāng","yóu","lè","huā","yuán"]},
+{text:"请大家仔细看一看，",py:["qǐng","dà","jiā","zǐ","xì","kàn","yi","kàn"]},
+{text:"画面里是不是有很多奇怪又好玩的东西？",py:["huà","miàn","lǐ","shì","bú","shì","yǒu","hěn","duō","qí","guài","yòu","hǎo","wán","de","dōng","xi"]},
+{text:"先看中间，有一条弯弯的小路，",py:["xiān","kàn","zhōng","jiān","yǒu","yì","tiáo","wān","wān","de","xiǎo","lù"]},
+{text:"像不像游乐场里绕来绕去的过山车轨道？",py:["xiàng","bu","xiàng","yóu","lè","chǎng","lǐ","rào","lái","rào","qù","de","guò","shān","chē","guǐ","dào"]},
+{text:"路边有高高低低的房子，",py:["lù","biān","yǒu","gāo","gāo","dī","dī","de","fáng","zi"]},
+{text:"窗户亮着彩色的光，好像晚上也热闹极了。",py:["chuāng","hu","liàng","zhe","cǎi","sè","de","guāng","hǎo","xiàng","wǎn","shàng","yě","rè","nao","jí","le"]},
+{text:"再往上看，天空里飘着星星和月亮，",py:["zài","wǎng","shàng","kàn","tiān","kōng","lǐ","piāo","zhe","xīng","xing","hé","yuè","liang"]},
+{text:"还有小鱼在云里游，鸟儿在花上飞。",py:["hái","yǒu","xiǎo","yú","zài","yún","lǐ","yóu","niǎo","er","zài","huā","shàng","fēi"]},
+{text:"克利爷爷最喜欢把梦画出来，",py:["kè","lì","yé","ye","zuì","xǐ","huan","bǎ","mèng","huà","chū","lái"]},
+{text:"他不用很真的颜色，而用红、黄、蓝、绿一块块拼。",py:["tā","bú","yòng","hěn","zhēn","de","yán","sè","ér","yòng","hóng","huáng","lán","lǜ","yí","kuài","kuài","pīn"]},
+{text:"你们看，这些方块、线条、圆点，",py:["nǐ","men","kàn","zhè","xiē","fāng","kuài","xiàn","tiáo","yuán","diǎn"]},
+{text:"合在一起就变成了一座会唱歌的花园。",py:["hé","zài","yì","qǐ","jiù","biàn","chéng","le","yí","zuò","huì","chàng","gē","de","huā","yuán"]},
+{text:"左边那片紫色，像葡萄架下凉凉的风；",py:["zuǒ","bian","nà","piàn","zǐ","sè","xiàng","pú","tao","jià","xià","liáng","liáng","de","fēng"]},
+{text:"右边橙色像旋转木马转呀转。",py:["yòu","bian","chéng","sè","xiàng","xuán","zhuǎn","mù","mǎ","zhuàn","ya","zhuàn"]},
+{text:"中间绿色小树一晃一晃，",py:["zhōng","jiān","lǜ","sè","xiǎo","shù","yì","huǎng","yì","huǎng"]},
+{text:"好像在跟我们招手说：快来玩呀！",py:["hǎo","xiàng","zài","gēn","wǒ","men","zhāo","shǒu","shuō","kuài","lái","wán","ya"]},
+{text:"画家还藏了好多小秘密：",py:["huà","jiā","hái","cáng","le","hǎo","duō","xiǎo","mì","mì"]},
+{text:"找找看，有没有一只猫？有没有一艘船？",py:["zhǎo","zhao","kàn","yǒu","méi","yǒu","yì","zhī","māo","yǒu","méi","yǒu","yì","sōu","chuán"]},
+{text:"有没有你昨天做梦见过的怪兽？",py:["yǒu","méi","yǒu","nǐ","zuó","tiān","zuò","mèng","jiàn","guo","de","guài","shòu"]},
+{text:"艺术不一定非要像照片一样真，",py:["yì","shù","bù","yí","dìng","fēi","yào","xiàng","zhào","piàn","yí","yàng","zhēn"]},
+{text:"它更像你把心里高兴的事，用颜色讲给大家听。",py:["tā","gèng","xiàng","nǐ","bǎ","xīn","lǐ","gāo","xìng","de","shì","yòng","yán","sè","jiǎng","gěi","dà","jiā","tīng"]},
+{text:"所以我们看画的时候，可以闭眼想一想：",py:["suǒ","yǐ","wǒ","men","kàn","huà","de","shí","hou","kě","yǐ","bì","yǎn","xiǎng","yì","xiǎng"]},
+{text:"如果我走进这座东方游乐花园，",py:["rú","guǒ","wǒ","zǒu","jìn","zhè","zuò","dōng","fāng","yóu","lè","huā","yuán"]},
+{text:"我最想坐哪一个木马？最想摸哪一朵云？",py:["wǒ","zuì","xiǎng","zuò","nǎ","yí","gè","mù","mǎ","zuì","xiǎng","mō","nǎ","yì","duǒ","yún"]},
+{text:"也许你会画出一座比这还奇妙的花园。",py:["yě","xǔ","nǐ","huì","huà","chū","yí","zuò","bǐ","zhè","hái","qí","miào","de","huā","yuán"]},
+{text:"今天我的讲解就到这里，",py:["jīn","tiān","wǒ","de","jiǎng","jiě","jiù","dào","zhè","lǐ"]},
+{text:"谢谢大家，希望你们也爱上保罗·克利，",py:["xiè","xie","dà","jiā","xī","wàng","nǐ","men","yě","ài","shàng","bǎo","luó","kè","lì"]},
+{text:"爱上自己心里那座彩色游乐花园。",py:["ài","shàng","zì","jǐ","xīn","lǐ","nà","zuò","cǎi","sè","yóu","lè","huā","yuán"]},
+{text:"再见！",py:["zài","jiàn"]}
+];
+
+let cur=0,playing=false,rateIdx=3,cleanMode=false,scale=1,baseFs=22;
+let fallbackTimer=null,speakTimer=null,advanceLock=false,mySeq=0;
+const rates=[0.4,0.6,0.8,1,1.3,1.6,2],rate=()=>rates[rateIdx];
+const $=id=>document.getElementById(id);
+const scrollBox=$('scrollBox'),viewport=$('viewport'),playBtn=$('playBtn');
+const punct=/[，。！、？：；""''（）《》—·\s]/;
+
+function render(){
+ scrollBox.innerHTML='';
+ data.forEach((d,i)=>{
+  const s=document.createElement('div');
+  s.className='sentence '+(i===cur?'active':i<cur?'done':i===cur+1?'next':'');
+  s.dataset.i=i;
+  let pi=0;
+  for(const ch of d.text){
+   const u=document.createElement('span');u.className='unit';
+   const p=document.createElement('span');p.className='py';
+   const h=document.createElement('span');h.className='hz';h.textContent=ch;
+   if(punct.test(ch)){p.textContent='';}
+   else{p.textContent=d.py[pi]||'';pi++;}
+   u.appendChild(p);u.appendChild(h);s.appendChild(u);
+  }
+  s.onclick=e=>{e.stopPropagation();if(!playing)jump(i);};
+  s.ondblclick=e=>{e.stopPropagation();jumpAndPlay(i);};
+  scrollBox.appendChild(s);
+ });
+ $('bar').style.width=((cur+1)/data.length*100)+'%';
+}
+function centerActive(){
+ const el=scrollBox.querySelector('.sentence.active');if(!el)return;
+ const r=el.getBoundingClientRect(),vr=viewport.getBoundingClientRect();
+ scrollBox.scrollTop+=(r.top+r.height/2)-(vr.top+vr.height/2);
+}
+function plain(t){return t.replace(/[，。！、？：；""''（）《》—·\s]/g,'');}
+function clearTimers(){
+ if(fallbackTimer){clearTimeout(fallbackTimer);fallbackTimer=null;}
+ if(speakTimer){clearTimeout(speakTimer);speakTimer=null;}
+}
+function unlockTTS(){
+ try{
+  const u=new SpeechSynthesisUtterance(' ');u.volume=0;
+  speechSynthesis.speak(u);speechSynthesis.resume();
+ }catch(e){}
+}
+function safeAdvance(idx){
+ if(idx!==cur||advanceLock)return;
+ advanceLock=true;clearTimers();
+ if(cur<data.length-1){cur++;render();requestAnimationFrame(centerActive);if(playing)doSpeak();}
+ else{playing=false;playBtn.textContent='▶ 播放';try{speechSynthesis.cancel();}catch(e){}}
+}
+function doSpeak(){
+ if(!playing||cur<0||cur>=data.length)return;
+ clearTimers();advanceLock=false;
+ try{speechSynthesis.pause();speechSynthesis.cancel();}catch(e){}
+ const idx=cur,seq=++mySeq;
+ const txt=plain(data[idx].text);
+ const u=new SpeechSynthesisUtterance(txt);
+ u.lang='zh-CN';u.rate=rate();u.pitch=1;u.volume=1;
+ u.onend=()=>safeAdvance(idx);
+ u.onerror=()=>safeAdvance(idx);
+ // 同步优先，失败再30ms重试一次
+ let ok=false;
+ try{speechSynthesis.speak(u);ok=speechSynthesis.speaking||speechSynthesis.pending;}catch(e){}
+ if(!ok){
+  speakTimer=setTimeout(()=>{
+   if(!playing||seq!==mySeq)return;
+   try{speechSynthesis.cancel();speechSynthesis.speak(u);}catch(e){safeAdvance(idx);}
+  },30);
+ }
+ const ms=Math.max(1500,txt.length*280/rate());
+ fallbackTimer=setTimeout(()=>{if(seq===mySeq)safeAdvance(idx);},ms);
+}
+function togglePlay(){
+ if(playing){
+  playing=false;playBtn.textContent='▶ 播放';clearTimers();advanceLock=false;
+  try{speechSynthesis.cancel();}catch(e){}
+ }else{
+  playing=true;playBtn.textContent='⏸ 暂停';advanceLock=false;unlockTTS();doSpeak();
+ }
+}
+function jump(i){cur=Math.max(0,Math.min(data.length-1,i));render();requestAnimationFrame(centerActive);}
+function jumpAndPlay(i){
+ playing=false;clearTimers();try{speechSynthesis.cancel();}catch(e){}
+ jump(i);playing=true;playBtn.textContent='⏸ 暂停';unlockTTS();doSpeak();
+}
+function changeRate(){rateIdx=(rateIdx+1)%rates.length;$('rateBtn').textContent='速度 '+rate()+'x';if(playing)doSpeak();}
+function toggleClean(){cleanMode=!cleanMode;document.body.classList.toggle('clean',cleanMode);$('restoreBtn').style.display=cleanMode?'block':'none';}
+function openList(){
+ const sl=$('sentenceList');sl.style.display='block';sl.innerHTML='<h3>选句播放</h3>';
+ let sel=cur;
+ data.forEach((d,i)=>{
+  const div=document.createElement('div');div.className='item'+(i===cur?' cur':'');
+  div.textContent=(i+1)+'. '+d.text;
+  div.onclick=()=>{sel=i;sl.querySelectorAll('.item').forEach(x=>x.classList.remove('cur'));div.classList.add('cur');};
+  sl.appendChild(div);
+ });
+ const bar=document.createElement('div');bar.className='confirm-bar';
+ const ok=document.createElement('button');ok.textContent='✓ 从这句播放';ok.onclick=()=>{sl.style.display='none';jumpAndPlay(sel);};
+ const ca=document.createElement('button');ca.className='cancel';ca.textContent='取消';ca.onclick=()=>sl.style.display='none';
+ bar.append(ok,ca);sl.appendChild(bar);
+}
+function fullscreen(){const v=viewport;if(v.requestFullscreen)v.requestFullscreen().then(()=>$('exitFs').style.display='block');else if(v.webkitRequestFullscreen)v.webkitRequestFullscreen();}
+function exitFs(){if(document.exitFullscreen)document.exitFullscreen();else if(document.webkitExitFullscreen)document.webkitExitFullscreen();$('exitFs').style.display='none';}
+
+playBtn.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();togglePlay();});
+$('prevBtn').onclick=e=>{e.stopPropagation();jump(cur-1);};
+$('nextBtn').onclick=e=>{e.stopPropagation();jump(cur+1);};
+$('rateBtn').onclick=e=>{e.stopPropagation();changeRate();};
+$('fsBtn').onclick=e=>{e.stopPropagation();fullscreen();};
+$('cleanBtn').onclick=e=>{e.stopPropagation();toggleClean();};
+$('listBtn').onclick=e=>{e.stopPropagation();openList();};
+$('restoreBtn').onclick=e=>{e.stopPropagation();toggleClean();};
+$('exitFs').onclick=e=>{e.stopPropagation();exitFs();};
+document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)$('exitFs').style.display='none';});
+document.addEventListener('click',e=>{if(e.target.closest('header,footer,.sentence,#sentenceList,#restoreBtn,#exitFs'))return;togglePlay();});
+document.addEventListener('touchstart',unlockTTS,{once:true,passive:true});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&playing){clearTimers();advanceLock=false;doSpeak();}});
+
+let sx=0,sy=0,lastD=0;
+scrollBox.addEventListener('touchstart',e=>{sx=e.touches[0].clientX;sy=e.touches[0].clientY;},{passive:true});
+scrollBox.addEventListener('touchmove',e=>{
+ if(e.touches.length===2){e.preventDefault();const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);if(lastD){scale=Math.max(.55,Math.min(2.6,scale*d/lastD));viewport.style.fontSize=(baseFs*scale)+'px';}lastD=d;return;}
+ const dx=e.touches[0].clientX-sx,dy=e.touches[0].clientY-sy;
+ if(Math.abs(dx)>Math.abs(dy)&&Math.abs(dx)>60&&!playing){dx>0?jump(cur-1):jump(cur+1);sx=e.touches[0].clientX;}
+},{passive:false});
+scrollBox.addEventListener('touchend',()=>lastD=0);
+
+render();
+requestAnimationFrame(()=>requestAnimationFrame(centerActive));
+window.addEventListener('resize',()=>requestAnimationFrame(centerActive));
+</script>
+</body>
+</html>
